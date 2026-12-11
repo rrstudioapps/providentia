@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Only the latest release on [Polar](https://buy.polar.sh/polar_cl_qkpmJsVoK393Bp6lfOAEBDXz3r7wDIzUDs1wO2p31hb)
-receives security fixes. Updates are free: download the new version from the same Polar link.
+Only the latest release receives security fixes. Updates are free: pull the latest `main` or
+download the newest [release](https://github.com/rrstudioapps/providentia/releases).
 
 ## Reporting a vulnerability
 

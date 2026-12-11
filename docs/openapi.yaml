@@ -1,0 +1,2374 @@
+openapi: 3.1.0
+info:
+  title: Providentia API
+  version: 1.5.0
+  description: |
+    The HTTP contract that the Providentia template expects from a backend when it runs in
+    `http` mode (`provideApi({ mode: 'http', baseUrl })`).
+
+    This document was generated from the code: the operations come from the `*.api.http.ts`
+    implementations and the JSON shapes mirror the TypeScript interfaces in
+    `src/app/**/*.models.ts` and `src/app/core/models/*.ts`.
+
+    Authentication: every request to the base URL carries `Authorization: Bearer <token>`
+    (added by the auth interceptor). Errors are JSON `{ "message": "..." }` with a 4xx/5xx
+    status; the message is shown to the user as is.
+
+    Roles: every workspace member has a role (`owner`, `admin`, `member`, `viewer`). The UI
+    hides what a role may not do (see `src/app/core/auth/permissions.ts`), but the backend
+    must enforce the same rules and answer `403` otherwise. Operations below list the
+    permission they require.
+  license:
+    name: rrstudio Template License (see the LICENSE file of the template)
+    url: https://github.com/rrstudioapps/providentia/blob/main/LICENSE
+servers:
+  - url: https://api.your-saas.com
+    description: Replace with your backend
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Sign in, sign up and password reset.
+  - name: Notifications
+    description: In-app notifications.
+  - name: Onboarding
+    description: First-run setup wizard.
+  - name: Overview
+    description: Dashboard KPIs and charts.
+  - name: Users
+    description: Customer accounts.
+  - name: Reports
+    description: Report builder and saved reports.
+  - name: Billing
+    description: Subscription, payment method and invoices.
+  - name: Settings
+    description: Profile, notification preferences and security of the signed-in user.
+  - name: Team
+    description: Members of the workspace, their roles and pending invitations.
+  - name: Developers
+    description: API keys and webhook endpoints of the workspace.
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: auth_login
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: auth_register
+      summary: Create an account and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Account created and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: auth_logout
+      summary: Sign out
+      description: Sent with an empty JSON body (`{}`).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/password/forgot:
+    post:
+      tags: [Auth]
+      operationId: auth_requestPasswordReset
+      summary: Request a password reset email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '204':
+          description: Request accepted. Answer the same way whether or not the email exists.
+        '422':
+          description: The email is not a valid address. Never used to reveal whether an account exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Enter a valid email address.
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      operationId: auth_resetPassword
+      summary: Set a new password with a reset token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+      responses:
+        '204':
+          description: Password changed.
+        '410':
+          $ref: '#/components/responses/Gone'
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: notifications_list
+      summary: List notifications
+      responses:
+        '200':
+          description: Notifications of the signed-in user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppNotification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /notifications/read:
+    post:
+      tags: [Notifications]
+      operationId: notifications_markRead
+      summary: Mark notifications as read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+              example:
+                ids: [ntf_101, ntf_102]
+      responses:
+        '204':
+          description: Marked as read.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /onboarding:
+    post:
+      tags: [Onboarding]
+      operationId: onboarding_complete
+      summary: Complete the onboarding wizard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingData'
+      responses:
+        '204':
+          description: Onboarding stored.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /analytics/overview:
+    get:
+      tags: [Overview]
+      operationId: overview_getOverview
+      summary: Get the data of the Overview page
+      parameters:
+        - name: range
+          in: query
+          required: true
+          description: Time range to cover.
+          schema:
+            $ref: '#/components/schemas/OverviewRange'
+      responses:
+        '200':
+          description: KPIs and chart data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverviewData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users:
+    get:
+      tags: [Users]
+      operationId: users_list
+      summary: List users (paginated)
+      description: |
+        Filters equal to an empty string or `all` are not sent by the client. `sort` and
+        `direction` come from the `UserQuery.sort` object (`{ field, direction }`).
+      parameters:
+        - $ref: '#/components/parameters/UserSearch'
+        - $ref: '#/components/parameters/UserPlan'
+        - $ref: '#/components/parameters/UserStatus'
+        - $ref: '#/components/parameters/UserCountry'
+        - $ref: '#/components/parameters/UserSort'
+        - $ref: '#/components/parameters/UserDirection'
+        - name: page
+          in: query
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            example: 10
+      responses:
+        '200':
+          description: A page of users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users/export:
+    get:
+      tags: [Users]
+      operationId: users_export
+      summary: Export all users matching the filters
+      description: Same filters as `GET /users`, without pagination.
+      parameters:
+        - $ref: '#/components/parameters/UserSearch'
+        - $ref: '#/components/parameters/UserPlan'
+        - $ref: '#/components/parameters/UserStatus'
+        - $ref: '#/components/parameters/UserCountry'
+        - $ref: '#/components/parameters/UserSort'
+        - $ref: '#/components/parameters/UserDirection'
+      responses:
+        '200':
+          description: Every matching user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users/invitations:
+    post:
+      tags: [Users]
+      operationId: users_invite
+      summary: Create a customer account on a free trial
+      x-permission: users.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteUserRequest'
+      responses:
+        '200':
+          description: The new user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /users/delete:
+    post:
+      tags: [Users]
+      operationId: users_delete
+      summary: Delete users in bulk
+      x-permission: users.delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+              example:
+                ids: [usr_1001, usr_1002]
+      responses:
+        '204':
+          description: Users deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /users/{id}:
+    patch:
+      tags: [Users]
+      operationId: users_update
+      summary: Update an account
+      x-permission: users.write
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /reports/run:
+    post:
+      tags: [Reports]
+      operationId: reports_run
+      summary: Compute a report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportDefinition'
+      responses:
+        '200':
+          description: The computed report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /reports:
+    get:
+      tags: [Reports]
+      operationId: reports_listSaved
+      summary: List saved reports
+      responses:
+        '200':
+          description: Saved reports.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SavedReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Reports]
+      operationId: reports_save
+      summary: Save a new report
+      x-permission: reports.write
+      description: Used by `save()` when the request has no `id`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveReportBody'
+      responses:
+        '200':
+          description: The saved report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reports/{id}:
+    put:
+      tags: [Reports]
+      operationId: reports_update
+      summary: Update a saved report
+      x-permission: reports.write
+      description: Used by `save()` when the request has an `id` (the `id` is sent in the path, not in the body).
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveReportBody'
+      responses:
+        '200':
+          description: The updated report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Reports]
+      operationId: reports_remove
+      summary: Delete a saved report
+      x-permission: reports.write
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+      responses:
+        '204':
+          description: Report deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /billing:
+    get:
+      tags: [Billing]
+      operationId: billing_getOverview
+      summary: Get subscription, usage, payment method, invoices and plans
+      x-permission: billing.view
+      responses:
+        '200':
+          description: Billing overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /billing/subscription:
+    put:
+      tags: [Billing]
+      operationId: billing_changePlan
+      summary: Change plan and billing cycle
+      x-permission: billing.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan, cycle]
+              properties:
+                plan:
+                  $ref: '#/components/schemas/PlanId'
+                cycle:
+                  $ref: '#/components/schemas/BillingCycle'
+      responses:
+        '200':
+          description: The updated subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    patch:
+      tags: [Billing]
+      operationId: billing_setCancelAtPeriodEnd
+      summary: Cancel or resume the subscription at the end of the period
+      x-permission: billing.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cancelAtPeriodEnd]
+              properties:
+                cancelAtPeriodEnd:
+                  type: boolean
+      responses:
+        '200':
+          description: The updated subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /billing/payment-method:
+    put:
+      tags: [Billing]
+      operationId: billing_updatePaymentMethod
+      summary: Replace the payment method
+      x-permission: billing.manage
+      description: |
+        The demo form sends the card number so the mock stays self-contained. In production,
+        collect the card with your payment provider's hosted fields and send the token it
+        returns instead, so card data never touches your server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodUpdate'
+      responses:
+        '200':
+          description: The new payment method.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /billing/invoices/{id}/pdf:
+    get:
+      tags: [Billing]
+      operationId: billing_downloadInvoice
+      summary: Download an invoice as PDF
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The invoice PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/profile:
+    get:
+      tags: [Settings]
+      operationId: settings_getProfile
+      summary: Get the profile of the signed-in user
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Settings]
+      operationId: settings_updateProfile
+      summary: Replace the profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        '200':
+          description: The saved profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /me/avatar:
+    post:
+      tags: [Settings]
+      operationId: settings_uploadAvatar
+      summary: Upload the avatar
+      description: The client sends a 256x256 JPEG as the `avatar` field (file name `avatar.jpg`).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: Avatar image (JPEG, 256x256).
+            encoding:
+              avatar:
+                contentType: image/jpeg
+      responses:
+        '200':
+          description: Where the avatar is now available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatarUrl]
+                properties:
+                  avatarUrl:
+                    type: string
+                    format: uri
+                example:
+                  avatarUrl: https://cdn.example.test/avatars/usr_1001.jpg
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Settings]
+      operationId: settings_removeAvatar
+      summary: Remove the avatar
+      responses:
+        '204':
+          description: Avatar removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me/notifications:
+    get:
+      tags: [Settings]
+      operationId: settings_getNotifications
+      summary: Get notification preferences
+      responses:
+        '200':
+          description: The preferences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPrefs'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Settings]
+      operationId: settings_updateNotifications
+      summary: Replace notification preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPrefs'
+      responses:
+        '200':
+          description: The saved preferences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPrefs'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me/security:
+    get:
+      tags: [Settings]
+      operationId: settings_getSecurity
+      summary: Get two-factor status and active sessions
+      responses:
+        '200':
+          description: Security settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecuritySettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me/password:
+    post:
+      tags: [Settings]
+      operationId: settings_changePassword
+      summary: Change the password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: Password changed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /me/security/2fa:
+    put:
+      tags: [Settings]
+      operationId: settings_setTwoFactor
+      summary: Enable or disable two-factor authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '200':
+          description: The updated security settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecuritySettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me/sessions/{id}:
+    delete:
+      tags: [Settings]
+      operationId: settings_revokeSession
+      summary: Revoke an active session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The updated security settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecuritySettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /team:
+    get:
+      tags: [Team]
+      operationId: team_get
+      summary: Get members, pending invitations and seat usage
+      description: Every member can read the team.
+      responses:
+        '200':
+          description: The team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /team/invites:
+    post:
+      tags: [Team]
+      operationId: team_invite
+      summary: Invite a person to the workspace
+      x-permission: team.manage
+      description: Takes a seat until the invitation is accepted or revoked. Ownership cannot be granted by invitation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteMemberRequest'
+      responses:
+        '200':
+          description: The updated team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Already a member, or an invitation for this email is pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: This person is already a member of the team.
+        '422':
+          description: Invalid email, `owner` role, or no seats left on the plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Your plan includes 10 seats and all of them are in use. Upgrade or free a seat first.
+  /team/invites/{id}/resend:
+    post:
+      tags: [Team]
+      operationId: team_resendInvite
+      summary: Send the invitation again and renew its expiry
+      x-permission: team.manage
+      parameters:
+        - $ref: '#/components/parameters/TeamItemId'
+      responses:
+        '200':
+          description: The updated team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /team/invites/{id}:
+    delete:
+      tags: [Team]
+      operationId: team_revokeInvite
+      summary: Revoke a pending invitation
+      x-permission: team.manage
+      parameters:
+        - $ref: '#/components/parameters/TeamItemId'
+      responses:
+        '200':
+          description: The updated team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /team/members/{id}:
+    patch:
+      tags: [Team]
+      operationId: team_updateMember
+      summary: Change a member's role
+      x-permission: team.manage
+      description: The owner's role cannot be changed and nobody can be made owner here.
+      parameters:
+        - $ref: '#/components/parameters/TeamItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRequest'
+      responses:
+        '200':
+          description: The updated team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [Team]
+      operationId: team_removeMember
+      summary: Remove a member from the workspace
+      x-permission: team.manage
+      description: Frees their seat. The owner cannot be removed.
+      parameters:
+        - $ref: '#/components/parameters/TeamItemId'
+      responses:
+        '200':
+          description: The updated team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /developers:
+    get:
+      tags: [Developers]
+      operationId: developers_get
+      summary: Get API keys and webhook endpoints
+      description: Every member can read them. Secrets are never included, only the key prefix.
+      responses:
+        '200':
+          description: The API keys and webhook endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Developers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /developers/keys:
+    post:
+      tags: [Developers]
+      operationId: developers_createKey
+      summary: Create an API key
+      x-permission: developers.manage
+      description: The full secret is returned only in this response; only its first 12 characters are kept. At most 10 keys per workspace.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApiKeyRequest'
+      responses:
+        '200':
+          description: The updated keys and endpoints, with the secret of the new key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedApiKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: A key with this name already exists (compared ignoring case).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: A key with this name already exists.
+        '422':
+          description: Empty or too long name, or the limit of 10 keys is reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Give the key a name (up to 40 characters).
+  /developers/keys/{id}:
+    delete:
+      tags: [Developers]
+      operationId: developers_revokeKey
+      summary: Revoke an API key
+      x-permission: developers.manage
+      description: Apps using the key stop working immediately.
+      parameters:
+        - $ref: '#/components/parameters/ApiKeyId'
+      responses:
+        '200':
+          description: The updated keys and endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Developers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /developers/webhooks:
+    post:
+      tags: [Developers]
+      operationId: developers_createWebhook
+      summary: Add a webhook endpoint
+      x-permission: developers.manage
+      description: The endpoint starts enabled. At most 5 endpoints per workspace.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookRequest'
+      responses:
+        '200':
+          description: The updated keys and endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Developers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The URL is already registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: This endpoint is already registered.
+        '422':
+          description: The URL is not https://, no event was chosen, or the limit of 5 endpoints is reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Use an https:// URL.
+  /developers/webhooks/{id}:
+    patch:
+      tags: [Developers]
+      operationId: developers_updateWebhook
+      summary: Edit or enable/disable a webhook endpoint
+      x-permission: developers.manage
+      parameters:
+        - $ref: '#/components/parameters/WebhookId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWebhookRequest'
+      responses:
+        '200':
+          description: The updated keys and endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Developers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Another endpoint already uses this URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: This endpoint is already registered.
+        '422':
+          description: Invalid URL or no event chosen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Choose at least one event.
+    delete:
+      tags: [Developers]
+      operationId: developers_deleteWebhook
+      summary: Delete a webhook endpoint
+      x-permission: developers.manage
+      description: Its delivery history is removed too.
+      parameters:
+        - $ref: '#/components/parameters/WebhookId'
+      responses:
+        '200':
+          description: The updated keys and endpoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Developers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /developers/webhooks/{id}/test:
+    post:
+      tags: [Developers]
+      operationId: developers_testWebhook
+      summary: Send a test event to an endpoint
+      x-permission: developers.manage
+      description: Sends a `customer.created` test event and records the delivery.
+      parameters:
+        - $ref: '#/components/parameters/WebhookId'
+      responses:
+        '200':
+          description: The delivery of the test event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: The endpoint is disabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Enable the endpoint before sending a test event.
+  /developers/webhooks/{id}/deliveries:
+    get:
+      tags: [Developers]
+      operationId: developers_deliveries
+      summary: List the recent deliveries of an endpoint
+      description: Newest first, at most 20. Every member can read them.
+      parameters:
+        - $ref: '#/components/parameters/WebhookId'
+      responses:
+        '200':
+          description: The deliveries.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: '#/components/schemas/WebhookDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /developers/webhooks/{id}/deliveries/{deliveryId}/redeliver:
+    post:
+      tags: [Developers]
+      operationId: developers_redeliver
+      summary: Send a past delivery again
+      x-permission: developers.manage
+      description: Creates a new delivery for the same event.
+      parameters:
+        - $ref: '#/components/parameters/WebhookId'
+        - $ref: '#/components/parameters/DeliveryId'
+      responses:
+        '200':
+          description: The new delivery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token returned in `AuthSession.token`, sent by the auth interceptor on every request to the base URL.
+  parameters:
+    UserSearch:
+      name: search
+      in: query
+      description: Free-text search on name, email and company.
+      schema:
+        type: string
+    UserPlan:
+      name: plan
+      in: query
+      schema:
+        $ref: '#/components/schemas/PlanId'
+    UserStatus:
+      name: status
+      in: query
+      schema:
+        $ref: '#/components/schemas/UserStatus'
+    UserCountry:
+      name: country
+      in: query
+      schema:
+        type: string
+        example: DE
+    UserSort:
+      name: sort
+      in: query
+      description: Field to sort by.
+      schema:
+        $ref: '#/components/schemas/UserSortField'
+    UserDirection:
+      name: direction
+      in: query
+      description: Sort direction, sent together with `sort`.
+      schema:
+        $ref: '#/components/schemas/SortDirection'
+    TeamItemId:
+      name: id
+      in: path
+      required: true
+      description: Member or invitation id.
+      schema:
+        type: string
+    ApiKeyId:
+      name: id
+      in: path
+      required: true
+      description: API key id.
+      schema:
+        type: string
+    WebhookId:
+      name: id
+      in: path
+      required: true
+      description: Webhook endpoint id.
+      schema:
+        type: string
+    DeliveryId:
+      name: deliveryId
+      in: path
+      required: true
+      schema:
+        type: string
+    ReportId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Forbidden:
+      description: The signed-in user's role does not allow this operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Your role doesn't allow this action.
+    Unauthorized:
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Invalid email or password.
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: This report no longer exists.
+    Conflict:
+      description: The resource already exists (for example the email is taken).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: A user with this email already exists.
+    Gone:
+      description: The reset link is invalid or has expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unprocessable:
+      description: The request is well formed but its values are not acceptable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Current password is incorrect.
+  schemas:
+    Error:
+      type: object
+      description: Error body. The message is shown to the user as is.
+      required: [message]
+      properties:
+        message:
+          type: string
+      example:
+        message: Something went wrong.
+    # ---- Shared ----
+    PlanId:
+      type: string
+      description: Subscription plans of the product.
+      enum: [starter, growth, scale, enterprise]
+    SortDirection:
+      type: string
+      enum: [asc, desc]
+    # ---- Auth ----
+    UserRole:
+      type: string
+      description: |
+        Workspace role. owner: everything; admin: everything except changing plan or payment
+        method; member: invite/edit customers and save reports; viewer: read only.
+      enum: [owner, admin, member, viewer]
+    AccountUser:
+      type: object
+      required: [id, name, email, company, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        company:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        avatarUrl:
+          type: string
+          format: uri
+    AuthSession:
+      type: object
+      required: [token, expiresAt, user]
+      properties:
+        token:
+          type: string
+          description: Bearer token sent on later requests.
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/AccountUser'
+      example:
+        token: demo-token
+        expiresAt: '2026-12-01T09:00:00Z'
+        user:
+          id: usr_1001
+          name: Ada Demo
+          email: ada@acme.test
+          company: Acme Demo
+          role: owner
+    LoginRequest:
+      type: object
+      required: [email, password, remember]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+        remember:
+          type: boolean
+      example:
+        email: ada@acme.test
+        password: demo-password
+        remember: true
+    RegisterRequest:
+      type: object
+      required: [name, company, email, password]
+      properties:
+        name:
+          type: string
+        company:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    PasswordResetConfirm:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          description: Token from the reset link.
+        password:
+          type: string
+          format: password
+    # ---- Notifications ----
+    NotificationKind:
+      type: string
+      enum: [upgrade, payment_failed, signups, churn_risk, report]
+    AppNotification:
+      type: object
+      required: [id, kind, title, createdAt, read]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/NotificationKind'
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+        link:
+          type: string
+          description: In-app route to open when the notification is clicked.
+      example:
+        id: ntf_101
+        kind: payment_failed
+        title: Payment failed for Acme Demo
+        createdAt: '2026-11-12T08:30:00Z'
+        read: false
+        link: /billing
+    # ---- Onboarding ----
+    TeamSize:
+      type: string
+      enum: ['1-10', '11-50', '51-200', '200+']
+    OnboardingGoal:
+      type: string
+      enum: [mrr, churn, cohorts, reporting, pricing]
+    DataSource:
+      type: string
+      enum: [billing-api, csv, sample]
+    OnboardingData:
+      type: object
+      required: [workspace, teamSize, goals, dataSource, invites]
+      properties:
+        workspace:
+          type: string
+        teamSize:
+          $ref: '#/components/schemas/TeamSize'
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingGoal'
+        dataSource:
+          $ref: '#/components/schemas/DataSource'
+        invites:
+          type: array
+          description: Teammate emails to invite; empty strings are ignored.
+          items:
+            type: string
+      example:
+        workspace: Acme Demo
+        teamSize: 11-50
+        goals: [mrr, churn]
+        dataSource: sample
+        invites: [grace@acme.test, '']
+    # ---- Overview ----
+    OverviewRange:
+      type: string
+      enum: [3m, 6m, 12m, 24m]
+    KpiId:
+      type: string
+      enum: [mrr, activeUsers, churnRate, arpu]
+    Kpi:
+      type: object
+      required: [id, label, value, delta, spark]
+      properties:
+        id:
+          $ref: '#/components/schemas/KpiId'
+        label:
+          type: string
+        value:
+          type: number
+        delta:
+          type: number
+          description: 'Change vs previous period: % for most KPIs, percentage points for `churnRate`.'
+        spark:
+          type: array
+          description: Recent history for the sparkline (oldest to newest).
+          items:
+            type: number
+      example:
+        id: mrr
+        label: MRR
+        value: 48250
+        delta: 4.2
+        spark: [43100, 44800, 46000, 47200, 48250]
+    MrrPoint:
+      type: object
+      required: [month, mrr, customers]
+      properties:
+        month:
+          type: string
+          format: date
+          description: First day of the month.
+        mrr:
+          type: number
+        customers:
+          type: integer
+    MrrMovement:
+      type: object
+      required: [month, newBusiness, expansion, contraction, churned]
+      properties:
+        month:
+          type: string
+          format: date
+          description: First day of the month.
+        newBusiness:
+          type: number
+        expansion:
+          type: number
+        contraction:
+          type: number
+        churned:
+          type: number
+    PlanBreakdown:
+      type: object
+      required: [plan, customers, mrr]
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        customers:
+          type: integer
+        mrr:
+          type: number
+    ActiveUsersPoint:
+      type: object
+      required: [date, dau, wau]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Day, or week start when the range is aggregated weekly.
+        dau:
+          type: integer
+          description: Daily active users.
+        wau:
+          type: integer
+          description: Weekly active users.
+    Cohort:
+      type: object
+      required: [month, customers, retention]
+      properties:
+        month:
+          type: string
+          format: date
+          description: Signup month (first day).
+        customers:
+          type: integer
+        retention:
+          type: array
+          description: Retention % for month 0..n (month 0 = 100).
+          items:
+            type: number
+    RecentSignup:
+      type: object
+      required: [id, company, contact, plan, mrr, at]
+      properties:
+        id:
+          type: string
+        company:
+          type: string
+        contact:
+          type: string
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        mrr:
+          type: number
+        at:
+          type: string
+          format: date-time
+    OverviewData:
+      type: object
+      required: [kpis, mrr, movements, plans, activeUsers, activeUsersGranularity, cohorts, recentSignups]
+      properties:
+        kpis:
+          type: array
+          items:
+            $ref: '#/components/schemas/Kpi'
+        mrr:
+          type: array
+          items:
+            $ref: '#/components/schemas/MrrPoint'
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MrrMovement'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanBreakdown'
+        activeUsers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveUsersPoint'
+        activeUsersGranularity:
+          type: string
+          enum: [day, week]
+        cohorts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cohort'
+        recentSignups:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentSignup'
+    # ---- Users ----
+    UserStatus:
+      type: string
+      enum: [active, trialing, past_due, churned]
+    UserSortField:
+      type: string
+      enum: [name, plan, status, mrr, signedUpAt, lastActiveAt]
+    AppUser:
+      type: object
+      required: [id, name, email, company, plan, status, seats, mrr, country, signedUpAt, lastActiveAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        company:
+          type: string
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        seats:
+          type: integer
+        mrr:
+          type: number
+        country:
+          type: string
+        signedUpAt:
+          type: string
+          format: date-time
+        lastActiveAt:
+          type: string
+          format: date-time
+      example:
+        id: usr_1001
+        name: Ada Demo
+        email: ada@acme.test
+        company: Acme Demo
+        plan: growth
+        status: active
+        seats: 12
+        mrr: 99
+        country: DE
+        signedUpAt: '2026-01-15T10:00:00Z'
+        lastActiveAt: '2026-11-12T16:45:00Z'
+    InviteUserRequest:
+      type: object
+      description: A new customer account, created on a free trial of the chosen plan.
+      required: [name, email, company, plan, country]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        company:
+          type: string
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        country:
+          type: string
+    UpdateUserRequest:
+      type: object
+      description: Fields an admin can change on an account. All optional; MRR comes from billing.
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        company:
+          type: string
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        seats:
+          type: integer
+        country:
+          type: string
+    UserPage:
+      type: object
+      description: Paginated list of users, with the data the status tabs and country filter need.
+      required: [items, total, page, pageSize, statusCounts, countries]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppUser'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        statusCounts:
+          type: object
+          description: Count per status for the current search/plan/country filters (for the status tabs).
+          required: [all, active, trialing, past_due, churned]
+          properties:
+            all:
+              type: integer
+            active:
+              type: integer
+            trialing:
+              type: integer
+            past_due:
+              type: integer
+            churned:
+              type: integer
+        countries:
+          type: array
+          description: Available values for the country filter.
+          items:
+            type: string
+    # ---- Reports ----
+    ReportMetric:
+      type: string
+      enum: [mrr, netNewMrr, newMrr, churnedMrr, customers, arpu, churnRate]
+    ReportGrouping:
+      type: string
+      enum: [month, quarter]
+    ReportRange:
+      type: string
+      enum: [6m, 12m, 24m]
+    ReportBreakdown:
+      type: string
+      enum: [none, plan]
+    ReportChartType:
+      type: string
+      enum: [line, bar]
+    ReportDefinition:
+      type: object
+      description: Everything needed to compute a report. Saved reports store exactly this.
+      required: [metric, groupBy, range, breakdown, chart]
+      properties:
+        metric:
+          $ref: '#/components/schemas/ReportMetric'
+        groupBy:
+          $ref: '#/components/schemas/ReportGrouping'
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        breakdown:
+          $ref: '#/components/schemas/ReportBreakdown'
+        chart:
+          $ref: '#/components/schemas/ReportChartType'
+      example:
+        metric: mrr
+        groupBy: month
+        range: 12m
+        breakdown: none
+        chart: line
+    SavedReport:
+      type: object
+      required: [id, name, definition, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        definition:
+          $ref: '#/components/schemas/ReportDefinition'
+        updatedAt:
+          type: string
+          format: date-time
+    SaveReportBody:
+      type: object
+      description: Body of `POST /reports` and `PUT /reports/{id}` (the client's `SaveReportRequest` without its `id`, which goes in the path).
+      required: [name, definition]
+      properties:
+        name:
+          type: string
+        definition:
+          $ref: '#/components/schemas/ReportDefinition'
+    ReportRow:
+      type: object
+      required: [period, values, total]
+      properties:
+        period:
+          type: string
+          format: date
+          description: First day of the period.
+        values:
+          type: array
+          description: One value per entry of `ReportResult.series`.
+          items:
+            type: number
+        total:
+          type: number
+          description: Value for all plans together (equals `values[0]` without breakdown).
+    ReportResult:
+      type: object
+      required: [definition, series, rows, headline, change]
+      properties:
+        definition:
+          $ref: '#/components/schemas/ReportDefinition'
+        series:
+          type: array
+          description: "Series names: ['Total'] or one per plan."
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportRow'
+        headline:
+          type: number
+          description: Headline over the whole range (sum, average or latest value depending on the metric).
+        change:
+          type: number
+          description: Change between the first and last period, in %, or in percentage points for `percent` metrics (churnRate).
+    # ---- Billing ----
+    BillingCycle:
+      type: string
+      enum: [monthly, yearly]
+    Subscription:
+      type: object
+      required: [plan, cycle, amount, status, currentPeriodEnd, cancelAtPeriodEnd]
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        cycle:
+          $ref: '#/components/schemas/BillingCycle'
+        amount:
+          type: number
+          description: Amount charged per cycle, USD.
+        status:
+          type: string
+          enum: [active, trialing, past_due, canceled]
+        currentPeriodEnd:
+          type: string
+          format: date-time
+        cancelAtPeriodEnd:
+          type: boolean
+      example:
+        plan: growth
+        cycle: monthly
+        amount: 99
+        status: active
+        currentPeriodEnd: '2026-12-01T00:00:00Z'
+        cancelAtPeriodEnd: false
+    UsageMetric:
+      type: object
+      required: [id, label, used, limit, unit]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        used:
+          type: number
+        limit:
+          type: [number, 'null']
+          description: null when the plan has no limit.
+        unit:
+          type: string
+    PaymentMethod:
+      type: object
+      required: [brand, last4, expMonth, expYear, billingEmail]
+      properties:
+        brand:
+          type: string
+          enum: [visa, mastercard, amex]
+        last4:
+          type: string
+          example: '4242'
+        expMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        expYear:
+          type: integer
+        billingEmail:
+          type: string
+          format: email
+    PaymentMethodUpdate:
+      type: object
+      description: |
+        Card details from the update form. With a real provider (Stripe, Paddle...) collect the
+        card in its hosted fields instead, so card numbers never reach your server, and send the
+        token it returns.
+      required: [cardNumber, expMonth, expYear, billingEmail]
+      properties:
+        cardNumber:
+          type: string
+        expMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        expYear:
+          type: integer
+        billingEmail:
+          type: string
+          format: email
+    InvoiceStatus:
+      type: string
+      enum: [paid, open, failed, refunded]
+    Invoice:
+      type: object
+      required: [id, number, date, amount, status, description]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+        date:
+          type: string
+          format: date-time
+        amount:
+          type: number
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        description:
+          type: string
+    PlanOffer:
+      type: object
+      required: [id, name, description, monthly, yearly, features]
+      properties:
+        id:
+          $ref: '#/components/schemas/PlanId'
+        name:
+          type: string
+        description:
+          type: string
+        monthly:
+          type: number
+        yearly:
+          type: number
+          description: Price per month when billed yearly.
+        features:
+          type: array
+          items:
+            type: string
+        highlighted:
+          type: boolean
+        custom:
+          type: boolean
+    BillingOverview:
+      type: object
+      required: [subscription, usage, paymentMethod, invoices, plans]
+      properties:
+        subscription:
+          $ref: '#/components/schemas/Subscription'
+        usage:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageMetric'
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOffer'
+    # ---- Settings ----
+    Profile:
+      type: object
+      required: [name, email, company, jobTitle, timezone, language]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        company:
+          type: string
+        jobTitle:
+          type: string
+        timezone:
+          type: string
+          example: Europe/Berlin
+        language:
+          type: string
+          example: en
+      example:
+        name: Ada Demo
+        email: ada@acme.test
+        company: Acme Demo
+        jobTitle: Head of Finance
+        timezone: Europe/Berlin
+        language: en
+    NotificationPrefs:
+      type: object
+      required: [weeklyReport, churnAlerts, paymentFailures, newSignups, productUpdates, churnAlertThreshold, channel]
+      properties:
+        weeklyReport:
+          type: boolean
+        churnAlerts:
+          type: boolean
+        paymentFailures:
+          type: boolean
+        newSignups:
+          type: boolean
+        productUpdates:
+          type: boolean
+        churnAlertThreshold:
+          type: number
+          description: Threshold (MRR, USD) above which churn alerts fire.
+        channel:
+          type: string
+          enum: [email, slack, both]
+    ActiveSession:
+      type: object
+      required: [id, device, location, lastSeen, current]
+      properties:
+        id:
+          type: string
+        device:
+          type: string
+        location:
+          type: string
+        lastSeen:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    SecuritySettings:
+      type: object
+      required: [twoFactorEnabled, sessions]
+      properties:
+        twoFactorEnabled:
+          type: boolean
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveSession'
+    PasswordChange:
+      type: object
+      required: [current, next]
+      properties:
+        current:
+          type: string
+          format: password
+        next:
+          type: string
+          format: password
+    # ---- Team ----
+    AssignableRole:
+      type: string
+      description: Any role except owner.
+      enum: [admin, member, viewer]
+    TeamMember:
+      type: object
+      required: [id, name, email, role, lastActiveAt, joinedAt, twoFactorEnabled]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        avatarUrl:
+          type: string
+        lastActiveAt:
+          type: [string, 'null']
+          format: date-time
+          description: null if the member never signed in.
+        joinedAt:
+          type: string
+          format: date-time
+        twoFactorEnabled:
+          type: boolean
+    TeamInvite:
+      type: object
+      required: [id, email, role, invitedBy, sentAt, expiresAt]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+        invitedBy:
+          type: string
+          description: Name of the member who sent it.
+        sentAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    TeamSeats:
+      type: object
+      required: [used, limit]
+      properties:
+        used:
+          type: integer
+          description: Members plus pending invitations.
+        limit:
+          type: [integer, 'null']
+          description: null when the plan has unlimited seats.
+    Team:
+      type: object
+      required: [members, invites, seats]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMember'
+        invites:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamInvite'
+        seats:
+          $ref: '#/components/schemas/TeamSeats'
+      example:
+        members:
+          - id: usr_demo
+            name: Alex Morgan
+            email: demo@providentia.app
+            role: owner
+            lastActiveAt: '2026-11-13T09:00:00Z'
+            joinedAt: '2025-05-22T10:00:00Z'
+            twoFactorEnabled: true
+        invites:
+          - id: inv_jordan
+            email: jordan.lee@providentia.app
+            role: member
+            invitedBy: Priya Raman
+            sentAt: '2026-11-11T09:00:00Z'
+            expiresAt: '2026-11-18T09:00:00Z'
+        seats:
+          used: 2
+          limit: 10
+    InviteMemberRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+    UpdateMemberRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+    # ---- Developers ----
+    ApiKeyAccess:
+      type: string
+      enum: [read, write]
+    ApiKey:
+      type: object
+      description: An API key. The secret is never returned here, only its first 12 characters.
+      required: [id, name, prefix, access, createdAt, createdBy, lastUsedAt, expiresAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          maxLength: 40
+        prefix:
+          type: string
+          description: First 12 characters of the secret, shown as `pk_live_3fA9••••`.
+          example: pk_live_3fA9
+        access:
+          $ref: '#/components/schemas/ApiKeyAccess'
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: Name of the member who created the key.
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+        expiresAt:
+          type: [string, 'null']
+          format: date-time
+          description: Null when the key does not expire. A date in the past means the key is expired.
+    WebhookEvent:
+      type: string
+      enum:
+        - customer.created
+        - customer.updated
+        - subscription.created
+        - subscription.updated
+        - subscription.canceled
+        - invoice.paid
+        - invoice.payment_failed
+        - team.member_added
+    WebhookDelivery:
+      type: object
+      required: [id, event, status, statusCode, durationMs, at]
+      properties:
+        id:
+          type: string
+        event:
+          $ref: '#/components/schemas/WebhookEvent'
+        status:
+          type: string
+          enum: [succeeded, failed]
+        statusCode:
+          type: integer
+          description: HTTP status the endpoint answered with.
+          example: 200
+        durationMs:
+          type: integer
+        at:
+          type: string
+          format: date-time
+    Webhook:
+      type: object
+      required: [id, url, description, events, enabled, createdAt, lastDelivery]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+          description: Always `https://`.
+        description:
+          type: string
+        events:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/WebhookEvent'
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastDelivery:
+          oneOf:
+            - $ref: '#/components/schemas/WebhookDelivery'
+            - type: 'null'
+    Developers:
+      type: object
+      required: [keys, webhooks]
+      properties:
+        keys:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ApiKey'
+        webhooks:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/Webhook'
+      example:
+        keys:
+          - id: key_prod
+            name: Production backend
+            prefix: pk_live_3fA9
+            access: write
+            createdAt: '2026-04-28T09:00:00Z'
+            createdBy: Alex Morgan
+            lastUsedAt: '2026-11-14T13:00:00Z'
+            expiresAt: null
+        webhooks:
+          - id: whk_crm
+            url: https://api.acme-crm.example/hooks/providentia
+            description: Sync customers and subscriptions to the CRM
+            events: [customer.created, customer.updated]
+            enabled: true
+            createdAt: '2026-06-17T09:00:00Z'
+            lastDelivery:
+              id: dlv_crm_1
+              event: customer.updated
+              status: succeeded
+              statusCode: 200
+              durationMs: 182
+              at: '2026-11-14T13:00:00Z'
+    CreateApiKeyRequest:
+      type: object
+      required: [name, access, expiresInDays]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        access:
+          $ref: '#/components/schemas/ApiKeyAccess'
+        expiresInDays:
+          type: [integer, 'null']
+          enum: [30, 90, 365, null]
+          description: Null = the key does not expire.
+    CreatedApiKey:
+      type: object
+      required: [developers, secret]
+      properties:
+        developers:
+          $ref: '#/components/schemas/Developers'
+        secret:
+          type: string
+          description: Full secret (`pk_live_` + 32 characters). Returned only by this call and never stored.
+          example: pk_live_3fA9xK2mQ7vLw0ZpR8dTn5BcY1hGe4Sj
+    WebhookRequest:
+      type: object
+      required: [url, description, events]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Must be an `https://` URL.
+        description:
+          type: string
+        events:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/WebhookEvent'
+    UpdateWebhookRequest:
+      type: object
+      description: Any subset of the fields. Send only `enabled` to switch the endpoint on or off.
+      properties:
+        url:
+          type: string
+          format: uri
+        description:
+          type: string
+        events:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/WebhookEvent'
+        enabled:
+          type: boolean
