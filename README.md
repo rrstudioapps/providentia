@@ -100,7 +100,8 @@ Built with the latest stable Angular and modern APIs only: **standalone componen
   system, six accent colors (all WCAG AA in both themes) and comfortable / compact density.
 - **Auth** — login, registration with password strength meter, forgot/reset password, post-signup
   onboarding wizard, return-URL redirect after login.
-- **Global** — command palette search (Ctrl/⌘ K) across pages, actions and customers; notification
+- **Global** — command palette search (Ctrl/⌘ K) across pages, actions and customers, built on
+  [ngx-command-palette](https://github.com/rrstudioapps/ngx-command-palette) (fuzzy search, recent items); notification
   feed with read state and deep links; in-app 404 and 403 ("no access") pages.
 
 **Under the hood**
